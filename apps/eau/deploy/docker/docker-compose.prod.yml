@@ -1,0 +1,49 @@
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: app
+    image: bproo/eau:latest
+    container_name: eau-app-1
+    env_file:
+      - ./.env.production
+    restart: unless-stopped
+    volumes:
+      - eau-database:/var/www/html/database
+      - eau-storage:/var/www/html/storage
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: web
+    image: bproo/eau-web:latest
+    container_name: eau-web-1
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_started
+    networks:
+      - default
+      - proxy_net
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /var/run/nginx.pid && kill -0 $$(cat /var/run/nginx.pid)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  eau-database:
+  eau-storage:
+
+networks:
+  proxy_net:
+    external: true
